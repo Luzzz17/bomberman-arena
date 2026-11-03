@@ -42,3 +42,11 @@ export function createBomb(textures: ArenaTextures): Sprite {
   bomb.width = 58 * textures.bomb.width / textures.bomb.height;
   return bomb;
 }
+
+/** Une flamme statique remplit uniquement la cellule fournie par l'observation. */
+export function createExplosion(textures: ArenaTextures): Sprite {
+  const flame = new Sprite(textures.explosion);
+  flame.anchor.set(0.5);
+  flame.width = TILE_SIZE; flame.height = TILE_SIZE;
+  return flame;
+}

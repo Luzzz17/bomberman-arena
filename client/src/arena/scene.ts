@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite } from 'pixi.js';
 import { CELL } from '../../../shared/index.js';
 import type { ArenaTextures } from './textures';
 import type { ArenaSnapshot } from './types';
-import { createBomb, createPlayer, createTile, TILE_SIZE } from './artwork';
+import { createBomb, createExplosion, createPlayer, createTile, TILE_SIZE } from './artwork';
 import type { PlayerArtwork } from './artwork';
 
 export interface ArenaScene {
@@ -20,12 +20,15 @@ export function createArenaScene(playerId: string, textures: ArenaTextures): Are
   const floor = new Sprite({ texture: textures.floor, label: 'floor' });
   floor.visible = false;
   const tiles = new Container({ label: 'tiles' });
-  const entities = new Container({ label: 'entities', sortableChildren: true });
-  root.addChild(frame, floor, tiles, entities);
+  const bombLayer = new Container({ label: 'bombs', sortableChildren: true });
+  const explosionLayer = new Container({ label: 'explosions' });
+  const playerLayer = new Container({ label: 'players', sortableChildren: true });
+  root.addChild(frame, floor, tiles, bombLayer, explosionLayer, playerLayer);
   root.eventMode = 'none';
   const cells = new Map<string, { kind: number; graphic: Sprite }>();
   const players = new Map<string, PlayerArtwork>();
   const bombs = new Map<string, Sprite>();
+  const explosions = new Map<string, Sprite>();
   let columns = 0; let rows = 0;
   let viewportWidth = 1; let viewportHeight = 1;
   let destroyed = false;
@@ -73,7 +76,7 @@ export function createArenaScene(playerId: string, textures: ArenaTextures): Are
       if (!art) {
         art = createPlayer(player.slot, player.pseudo, player.id === playerId, textures);
         art.container.label = `player:${player.id}`;
-        players.set(player.id, art); entities.addChild(art.container);
+        players.set(player.id, art); playerLayer.addChild(art.container);
       }
       art.name.text = player.pseudo;
       art.container.position.set((player.x + 0.5) * TILE_SIZE, (player.y + 0.5) * TILE_SIZE);
@@ -84,18 +87,36 @@ export function createArenaScene(playerId: string, textures: ArenaTextures): Are
     for (const bomb of snapshot.bombs) {
       liveBombs.add(bomb.id);
       let graphic = bombs.get(bomb.id);
-      if (!graphic) { graphic = createBomb(textures); graphic.label = `bomb:${bomb.id}`; bombs.set(bomb.id, graphic); entities.addChild(graphic); }
+      if (!graphic) { graphic = createBomb(textures); graphic.label = `bomb:${bomb.id}`; bombs.set(bomb.id, graphic); bombLayer.addChild(graphic); }
       graphic.position.set((bomb.x + 0.5) * TILE_SIZE, (bomb.y + 0.5) * TILE_SIZE);
       graphic.zIndex = bomb.y * 2;
     }
     for (const [id, graphic] of bombs) if (!liveBombs.has(id)) { graphic.destroy(); bombs.delete(id); }
+
+    const liveExplosions = new Set<string>();
+    for (const explosion of snapshot.explosions ?? []) {
+      for (const { x, y } of explosion.cells) {
+        const key = `${explosion.bombId}:${x}:${y}`;
+        liveExplosions.add(key);
+        let graphic = explosions.get(key);
+        if (!graphic) {
+          graphic = createExplosion(textures);
+          graphic.label = `explosion:${key}`;
+          graphic.position.set((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE);
+          explosions.set(key, graphic); explosionLayer.addChild(graphic);
+        }
+      }
+    }
+    for (const [key, graphic] of explosions) if (!liveExplosions.has(key)) { graphic.destroy(); explosions.delete(key); }
   }
 
   function clear(): void {
     if (destroyed) return;
     for (const child of tiles.removeChildren()) child.destroy({ children: true });
-    for (const child of entities.removeChildren()) child.destroy({ children: true });
-    cells.clear(); players.clear(); bombs.clear(); frame.clear(); floor.visible = false; columns = 0; rows = 0;
+    for (const layer of [bombLayer, explosionLayer, playerLayer]) {
+      for (const child of layer.removeChildren()) child.destroy({ children: true });
+    }
+    cells.clear(); players.clear(); bombs.clear(); explosions.clear(); frame.clear(); floor.visible = false; columns = 0; rows = 0;
   }
   return { root, setSnapshot, resize, clear, destroy() {
     if (destroyed) return;
