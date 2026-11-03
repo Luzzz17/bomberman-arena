@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite } from 'pixi.js';
 import { CELL } from '../../../shared/index.js';
 import type { ArenaTextures } from './textures';
 import type { ArenaSnapshot } from './types';
-import { createBomb, createExplosion, createPlayer, createTile, TILE_SIZE } from './artwork';
+import { bonusTexture, createBomb, createBonus, createExplosion, createPlayer, createTile, TILE_SIZE } from './artwork';
 import type { PlayerArtwork } from './artwork';
 
 export interface ArenaScene {
@@ -20,15 +20,17 @@ export function createArenaScene(playerId: string, textures: ArenaTextures): Are
   const floor = new Sprite({ texture: textures.floor, label: 'floor' });
   floor.visible = false;
   const tiles = new Container({ label: 'tiles' });
+  const bonusLayer = new Container({ label: 'bonuses' });
   const bombLayer = new Container({ label: 'bombs', sortableChildren: true });
   const explosionLayer = new Container({ label: 'explosions' });
   const playerLayer = new Container({ label: 'players', sortableChildren: true });
-  root.addChild(frame, floor, tiles, bombLayer, explosionLayer, playerLayer);
+  root.addChild(frame, floor, tiles, bonusLayer, bombLayer, explosionLayer, playerLayer);
   root.eventMode = 'none';
   const cells = new Map<string, { kind: number; graphic: Sprite }>();
   const players = new Map<string, PlayerArtwork>();
   const bombs = new Map<string, Sprite>();
   const explosions = new Map<string, Sprite>();
+  const bonuses = new Map<string, Sprite>();
   let columns = 0; let rows = 0;
   let viewportWidth = 1; let viewportHeight = 1;
   let destroyed = false;
@@ -108,15 +110,32 @@ export function createArenaScene(playerId: string, textures: ArenaTextures): Are
       }
     }
     for (const [key, graphic] of explosions) if (!liveExplosions.has(key)) { graphic.destroy(); explosions.delete(key); }
+
+    const liveBonuses = new Set<string>();
+    for (const bonus of snapshot.bonuses ?? []) {
+      const key = `${bonus.x}:${bonus.y}`;
+      liveBonuses.add(key);
+      let graphic = bonuses.get(key);
+      if (!graphic) {
+        graphic = createBonus(bonus.type, textures);
+        graphic.label = `bonus:${key}`;
+        graphic.position.set((bonus.x + 0.5) * TILE_SIZE, (bonus.y + 0.5) * TILE_SIZE);
+        bonuses.set(key, graphic); bonusLayer.addChild(graphic);
+      } else {
+        graphic.texture = bonusTexture(bonus.type, textures);
+        graphic.width = 44; graphic.height = 44;
+      }
+    }
+    for (const [key, graphic] of bonuses) if (!liveBonuses.has(key)) { graphic.destroy(); bonuses.delete(key); }
   }
 
   function clear(): void {
     if (destroyed) return;
     for (const child of tiles.removeChildren()) child.destroy({ children: true });
-    for (const layer of [bombLayer, explosionLayer, playerLayer]) {
+    for (const layer of [bonusLayer, bombLayer, explosionLayer, playerLayer]) {
       for (const child of layer.removeChildren()) child.destroy({ children: true });
     }
-    cells.clear(); players.clear(); bombs.clear(); explosions.clear(); frame.clear(); floor.visible = false; columns = 0; rows = 0;
+    cells.clear(); players.clear(); bombs.clear(); explosions.clear(); bonuses.clear(); frame.clear(); floor.visible = false; columns = 0; rows = 0;
   }
   return { root, setSnapshot, resize, clear, destroy() {
     if (destroyed) return;

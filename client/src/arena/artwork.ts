@@ -1,5 +1,6 @@
 import { Container, Sprite, Text } from 'pixi.js';
 import { CELL } from '../../../shared/index.js';
+import type { BonusType } from '../../../shared/index.js';
 import type { ArenaTextures } from './textures';
 
 export const TILE_SIZE = 64;
@@ -49,4 +50,17 @@ export function createExplosion(textures: ArenaTextures): Sprite {
   flame.anchor.set(0.5);
   flame.width = TILE_SIZE; flame.height = TILE_SIZE;
   return flame;
+}
+
+/** Associe les types partagés aux illustrations, sans interpréter leur effet. */
+export function bonusTexture(type: BonusType, textures: ArenaTextures) {
+  return { bomb: textures.bonusBomb, fire: textures.bonusFire, speed: textures.bonusSpeed }[type];
+}
+
+/** Objet à collectionner centré dans sa case ; sa présence vient de l'observation. */
+export function createBonus(type: BonusType, textures: ArenaTextures): Sprite {
+  const bonus = new Sprite(bonusTexture(type, textures));
+  bonus.anchor.set(0.5);
+  bonus.width = 44; bonus.height = 44;
+  return bonus;
 }
