@@ -56,7 +56,7 @@ describe('Cycle de vie du canvas', () => {
     const parent = host(); const released = vi.spyOn(ImageSource.prototype, 'destroy');
     gpu.render.mockImplementationOnce(() => { throw new Error('Rendu impossible'); });
     await expect(createArenaView(parent, 'jay')).rejects.toThrow('Rendu impossible');
-    expect(parent.childElementCount).toBe(0); expect(released).toHaveBeenCalledTimes(2);
+    expect(parent.childElementCount).toBe(0); expect(released).toHaveBeenCalledTimes(3);
     expect(gpu.disconnect).toHaveBeenCalledTimes(1); expect(gpu.destroy).toHaveBeenCalledTimes(1);
   });
   it('détruit la scène sans renderer lorsque le contexte GPU ne peut pas être créé', async () => {
@@ -68,9 +68,9 @@ describe('Cycle de vie du canvas', () => {
   it('possède les images et libère leurs sources après la suppression du canvas', async () => {
     const released = vi.spyOn(ImageSource.prototype, 'destroy');
     const view = await createArenaView(host(), 'jay');
-    expect(images).toHaveLength(2); view.setSnapshot(arenaSnapshot());
+    expect(images).toHaveLength(3); view.setSnapshot(arenaSnapshot());
     view.clear(); expect(released).not.toHaveBeenCalled();
-    view.destroy(); view.destroy(); expect(released).toHaveBeenCalledTimes(2);
+    view.destroy(); view.destroy(); expect(released).toHaveBeenCalledTimes(3);
   });
   it('nettoie le GPU si une image manque', async () => {
     automaticImages = false; const parent = host();
