@@ -25,3 +25,8 @@ button:hover { background: #fff0b7; }button:focus-visible { outline: 3px solid #
 .note { color: #526b74; font-size: 11px; margin: 4px 0 0; }
 @media (max-width: 650px) { main { padding: 12px 8px; } .players { gap: 5px; } .player { min-width: 0; padding-right: 8px; font-size: 12px; } .player small { display: none; } .preview-badge { max-width: 100px; text-align: center; } }
 @media (max-height: 700px) { main { height: auto; grid-template-rows: auto auto minmax(350px, 65dvh) auto; } }
+
+.scenario-picker { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: bold; }
+select { font: inherit; color: inherit; background: #fffdf1; border: 1.5px solid #73949b; border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+select:focus-visible { outline: 3px solid #287f93; outline-offset: 2px; }
+.player.eliminated { opacity: .55; }

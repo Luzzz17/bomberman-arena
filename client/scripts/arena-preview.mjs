@@ -6,7 +6,7 @@ const output = join(process.cwd(), 'dist', 'arena-preview');
 await mkdir(output, { recursive: true });
 await mkdir(join(output, 'assets'), { recursive: true });
 await Promise.all([
-  ...['arena-floor.png', 'arena-atlas.png'].map((name) => copyFile(join('src', 'assets', name), join(output, 'assets', name))),
+  ...['arena-floor.png', 'arena-atlas.png', 'arena-effects.png'].map((name) => copyFile(join('src', 'assets', name), join(output, 'assets', name))),
   copyFile('dev/index.html', join(output, 'index.html')),
   copyFile('dev/preview.css', join(output, 'preview.css')),
 ]);
