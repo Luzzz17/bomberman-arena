@@ -40,11 +40,23 @@ describe('joinLobby', () => {
     expect(joinLobby(lobby, 'a', 'x'.repeat(GAME_SETTINGS.PSEUDO_MAX_LENGTH))).toBeNull();
   });
 
-  it('refuse un pseudo vide, trop long ou absent', () => {
+  it('refuse un pseudo vide', () => {
     const lobby = createLobby();
 
     expect(joinLobby(lobby, 'a', '   ')).toBe(ERROR_CODES.INVALID_PSEUDO);
+    expect(lobby.players).toHaveLength(0);
+  });
+
+  it('refuse un pseudo trop long', () => {
+    const lobby = createLobby();
+
     expect(joinLobby(lobby, 'a', 'x'.repeat(GAME_SETTINGS.PSEUDO_MAX_LENGTH + 1))).toBe(ERROR_CODES.INVALID_PSEUDO);
+    expect(lobby.players).toHaveLength(0);
+  });
+
+  it('refuse un pseudo absent comme un message mal formé', () => {
+    const lobby = createLobby();
+
     expect(joinLobby(lobby, 'a', undefined)).toBe(ERROR_CODES.INVALID_PAYLOAD);
     expect(lobby.players).toHaveLength(0);
   });
