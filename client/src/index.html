@@ -41,7 +41,19 @@
                 <button id="lobby-join-button" type="button">Rejoindre</button>
                 <button id="lobby-ready-button" class="secondary-button" type="button" disabled>Je suis prêt</button>
               </div>
+              <p id="lobby-capacity" class="lobby-capacity"></p>
+              <ol id="lobby-players" class="lobby-players" aria-label="Joueurs du lobby"></ol>
               <p id="lobby-status" class="lobby-status" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="offline-section" class="offline-section">
+              <h2 class="lobby-title">Mode hors ligne</h2>
+              <p class="server-hint">Rejoue un scénario préparé, sans serveur, avec les mêmes écrans que la partie réelle.</p>
+              <div class="lobby-inputs">
+                <label for="offline-scenario" class="visually-hidden">Scénario</label>
+                <select id="offline-scenario"></select>
+                <button id="offline-start-button" type="button">Lancer la démo</button>
+              </div>
             </div>
           </div>
 
@@ -75,6 +87,17 @@
           <button id="game-leave-button" class="secondary-button" type="button">Quitter la partie</button>
         </div>
         <div id="arena-host" class="arena-host"></div>
+      </section>
+
+      <section id="result-section" class="result-section" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+        <div class="result-card">
+          <h2 id="result-title" class="result-title"></h2>
+          <p id="result-detail" class="result-detail" role="status"></p>
+          <div class="result-actions">
+            <button id="result-lobby-button" type="button">Retour au lobby</button>
+            <button id="result-home-button" class="secondary-button" type="button">Retour à l’accueil</button>
+          </div>
+        </div>
       </section>
     </main>
   </body>

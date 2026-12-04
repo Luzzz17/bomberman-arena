@@ -300,7 +300,7 @@ body {
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #253b49;
+  background: var(--sky);
   z-index: 50;
   overflow: hidden;
 }
@@ -333,3 +333,172 @@ body {
   justify-content: center;
 }
 
+
+/* Lobby : liste des joueurs, une couleur par slot en plus du texte "J1".."J4". */
+.lobby-capacity {
+  margin: 12px 0 0;
+  font-weight: 800;
+}
+
+.lobby-players {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lobby-players li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  font-weight: 700;
+}
+
+.lobby-players li[data-ready='true'] {
+  background: #e2f6d8;
+}
+
+.lobby-slot {
+  min-width: 2.4em;
+  padding: 3px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 800;
+  background: #ffd65a;
+}
+
+.lobby-players li[data-slot='1'] .lobby-slot { background: #f47f6b; }
+.lobby-players li[data-slot='2'] .lobby-slot { background: #7cc4e8; }
+.lobby-players li[data-slot='3'] .lobby-slot { background: #9bd97d; }
+.lobby-players li[data-slot='4'] .lobby-slot { background: #ffd65a; }
+
+.lobby-name {
+  overflow-wrap: anywhere;
+}
+
+.lobby-ready {
+  font-size: 0.9rem;
+}
+
+/* Mode hors ligne */
+.offline-section {
+  margin-top: 18px;
+}
+
+.offline-section[hidden] {
+  display: none;
+}
+
+.offline-section select {
+  flex: 1;
+  min-width: 180px;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.offline-section button {
+  padding: 10px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #ddf3f5;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.lobby-section :focus-visible,
+.offline-section :focus-visible,
+.result-card :focus-visible {
+  outline: 3px solid #24618b;
+  outline-offset: 3px;
+}
+
+/* Écran de résultat : posé au-dessus de l'arène, conservé jusqu'à une action du joueur. */
+.result-section {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 249, 233, 0.72);
+}
+
+.result-section[hidden] {
+  display: none;
+}
+
+.result-card {
+  width: min(92vw, 460px);
+  padding: 28px;
+  text-align: center;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 8px 0 var(--ink);
+}
+
+.result-title {
+  margin: 0 0 8px;
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+}
+
+.result-detail {
+  margin: 0 0 22px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.result-actions button {
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--ink);
+  background: #ffd65a;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.result-actions .secondary-button {
+  background: #fff;
+}
+
+/* Lobby ouvert : le titre se réduit pour laisser la liste des joueurs visible sans défilement. */
+.home:has(.lobby-section:not([hidden])) h1 {
+  font-size: clamp(32px, 4.5vw, 56px);
+}
+
+.home:has(.lobby-section:not([hidden])) .home-content {
+  padding-top: 16px;
+}

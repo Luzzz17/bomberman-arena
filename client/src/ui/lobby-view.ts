@@ -1,4 +1,4 @@
-import type { LobbyPayload } from '../../../shared/index.js';
+import { validateLobbyPayload } from '../game/validator';
 import type { GameTransport } from '../session/types';
 
 export interface LobbyViewOptions {
@@ -14,6 +14,9 @@ export function mountLobbyView({ root, transport, playerId }: LobbyViewOptions) 
   const joinButton = root.querySelector<HTMLButtonElement>('#lobby-join-button');
   const readyButton = root.querySelector<HTMLButtonElement>('#lobby-ready-button');
   const lobbyStatus = root.querySelector<HTMLElement>('#lobby-status');
+  // La liste et la capacité sont facultatives : le formulaire reste utilisable sans elles.
+  const playerList = root.querySelector<HTMLElement>('#lobby-players');
+  const capacityEl = root.querySelector<HTMLElement>('#lobby-capacity');
 
   if (!container || !pseudoInput || !joinButton || !readyButton || !lobbyStatus) {
     return {
@@ -49,6 +52,35 @@ export function mountLobbyView({ root, transport, playerId }: LobbyViewOptions) 
       joinError = null;
       updateControls();
       statusEl.textContent = '';
+      playerList?.replaceChildren();
+      if (capacityEl) capacityEl.textContent = '';
+    }
+  }
+
+  /** Construit la liste avec textContent : un pseudo n'est jamais interprété comme du HTML. */
+  function renderPlayers(payload: ReturnType<typeof validateLobbyPayload> & object) {
+    playerList?.replaceChildren(...payload.players.map((player) => {
+      const item = document.createElement('li');
+      item.dataset.slot = String(player.slot);
+      item.dataset.ready = String(player.ready);
+      const badge = document.createElement('span');
+      badge.className = 'lobby-slot';
+      badge.textContent = `J${player.slot}`;
+      const name = document.createElement('span');
+      name.className = 'lobby-name';
+      name.textContent = player.id === playerId() ? `${player.pseudo} (toi)` : player.pseudo;
+      const state = document.createElement('span');
+      state.className = 'lobby-ready';
+      state.textContent = player.ready ? 'Prêt' : 'En attente';
+      item.append(badge, name, state);
+      return item;
+    }));
+    if (capacityEl) {
+      const missing = Math.max(0, payload.minPlayers - payload.players.length);
+      capacityEl.textContent = `${payload.players.length} / ${payload.maxPlayers} joueurs` +
+        (payload.canStart ? ' : la partie démarre !'
+          : missing > 0 ? ` : encore ${missing} pour jouer (${payload.minPlayers} joueurs minimum)`
+            : ' : en attente que tout le monde soit prêt');
     }
   }
 
@@ -79,12 +111,9 @@ export function mountLobbyView({ root, transport, playerId }: LobbyViewOptions) 
   btnReady.addEventListener('click', handleReady);
 
   function updateLobby(rawPayload: unknown) {
-    if (typeof rawPayload !== 'object' || rawPayload === null) return;
-    const payload = rawPayload as LobbyPayload;
-    if (!Array.isArray(payload.players) || !payload.players.every((p) =>
-      p !== null && typeof p === 'object' && typeof p.id === 'string' &&
-      typeof p.pseudo === 'string' && typeof p.ready === 'boolean',
-    )) return;
+    const payload = validateLobbyPayload(rawPayload);
+    if (!payload) return;
+    renderPlayers(payload);
 
     // Un autre joueur peut avoir le même pseudo que la demande refusée.
     const localPlayer = payload.players.find((p) => p.id === playerId());
