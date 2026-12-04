@@ -106,6 +106,18 @@ describe('Cycle de vie du canvas', () => {
     gpu.render.mockClear(); gpu.resized(); view.setSnapshot(arenaSnapshot()); view.clear();
     expect(gpu.render).not.toHaveBeenCalled();
   });
+  it('décrit les explosions et les bonus reçus sans toucher aux statistiques', async () => {
+    const view = await createArenaView(host(), 'jay');
+    const snapshot = { ...arenaSnapshot(), explosions: [
+      { bombId: 'a', cells: [{ x: 2, y: 1 }] }, { bombId: 'b', cells: [{ x: 2, y: 1 }] },
+    ], bonuses: [{ x: 3, y: 3, type: 'speed' as const }] };
+    view.setSnapshot(snapshot);
+    const label = view.element.getAttribute('aria-label');
+    expect(label).toContain('1 case(s) en explosion');
+    expect(label).toContain('vitesse (3, 3)');
+    view.clear(); expect(view.element.getAttribute('aria-label')).not.toContain('vitesse');
+    view.destroy();
+  });
   it('libère le GPU si le montage est annulé pendant son initialisation', async () => {
     const parent = host(); const controller = new AbortController();
     let ready!: () => void;

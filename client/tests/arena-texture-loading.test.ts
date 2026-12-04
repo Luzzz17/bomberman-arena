@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadArenaTextures } from '../src/arena/textures';
 
 /** La frontière du décodage PNG est remplacée ; sources et textures PixiJS sont réelles. */
-function imageBoundary(automatic = true) {
+function imageBoundary(automatic = true, effectsHeight = 1400) {
   const images: HTMLImageElement[] = [];
   const create = document.createElement.bind(document);
   vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
     const node = create(tag);
     if (tag === 'img') {
       const image = node as HTMLImageElement;
-      Object.defineProperties(image, { naturalWidth: { value: 1400 }, naturalHeight: { value: 1400 } });
+      Object.defineProperties(image, { naturalWidth: { value: 1400 }, naturalHeight: { value: images.length === 2 ? effectsHeight : 1400 } });
       images.push(image);
       if (automatic) queueMicrotask(() => image.dispatchEvent(new Event('load')));
     }
@@ -48,6 +48,12 @@ describe('Chargement des images de l’arène', () => {
     const sources = [textures.floor.source, textures.bomb.source, textures.explosion.source];
     resources.destroy(); resources.destroy();
     expect(sources.every((source) => source.destroyed)).toBe(true);
+  });
+  it('refuse une planche rectangulaire et libère les images chargées', async () => {
+    const images = imageBoundary(true, 1000);
+    await expect(loadArenaTextures(document)).rejects.toThrow('Dimensions');
+    expect(images).toHaveLength(3);
+    expect(images.every((image) => !image.hasAttribute('src'))).toBe(true);
   });
   it('propage une erreur de la nouvelle planche et retire les images déjà chargées', async () => {
     const images = imageBoundary(false); const pending = loadArenaTextures(document);

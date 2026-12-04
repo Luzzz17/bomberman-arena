@@ -66,7 +66,10 @@ export async function createArenaView(host: HTMLElement, playerId: string, signa
       if (destroyed) return;
       scene?.setSnapshot(snapshot); app.render();
       const players = snapshot.players.filter((p) => p.alive).map((p) => `${p.pseudo} (${p.x}, ${p.y})`).join(', ');
-      element.setAttribute('aria-label', `Arène Bomberman. Joueurs : ${players || 'aucun'}. ${snapshot.bombs.length} bombe(s).`);
+      const cells = new Set((snapshot.explosions ?? []).flatMap((e) => e.cells.map((c) => `${c.x}:${c.y}`)));
+      const bonusNames = { bomb: 'bombe', fire: 'portée', speed: 'vitesse' };
+      const bonuses = (snapshot.bonuses ?? []).map((b) => `${bonusNames[b.type]} (${b.x}, ${b.y})`).join(', ');
+      element.setAttribute('aria-label', `Arène Bomberman. Joueurs : ${players || 'aucun'}. ${snapshot.bombs.length} bombe(s). ${cells.size} case(s) en explosion. Bonus : ${bonuses || 'aucun'}.`);
     },
     clear() { if (!destroyed) { scene?.clear(); app.render(); element.setAttribute('aria-label', 'Arène en attente de partie.'); } },
   };
