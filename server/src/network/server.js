@@ -7,8 +7,8 @@ import {
   PROTOCOL_VERSION,
   SERVER_EVENTS,
 } from '../../../shared/index.js';
-import { placeBomb, updateBombs } from '../game/bombs.js';
-import { createGame, movePlayer, stateOf, winnerOf } from '../game/game.js';
+import { placeBomb } from '../game/bombs.js';
+import { createGame, eliminatePlayer, movePlayer, stateOf, tickGame, winnerOf } from '../game/game.js';
 import { canStart, createLobby, joinLobby, leaveLobby, lobbyPayload, resetReady, setReady } from '../game/lobby.js';
 
 /** Room socket.io des joueurs inscrits au lobby. */
@@ -49,6 +49,7 @@ export function startServer(port, { random } = {}) {
   let tick = 0;
   let loop = null;
 
+  /** Envoie server:error au seul client concerné. */
   function sendError(socket, code, message = ERROR_MESSAGES[code]) {
     socket.emit(SERVER_EVENTS.ERROR, { code, message });
   }
@@ -58,15 +59,18 @@ export function startServer(port, { random } = {}) {
     return Boolean(game?.players.some((player) => player.id === socket.id));
   }
 
+  /** Diffuse l'état du lobby à tous les clients connectés. */
   function broadcastLobby() {
     io.emit(SERVER_EVENTS.LOBBY, lobbyPayload(lobby));
   }
 
+  /** Arrête la boucle de jeu. */
   function stopLoop() {
     clearInterval(loop);
     loop = null;
   }
 
+  /** Crée la partie, l'annonce aux joueurs et lance la boucle de jeu. */
   function startGame() {
     game = createGame(lobby.players, random);
     tick = 0;
@@ -80,11 +84,14 @@ export function startServer(port, { random } = {}) {
       lastTick = now;
 
       movedThisTick.clear();
-      updateBombs(game, elapsed);
+      tickGame(game, elapsed);
       io.to(PLAYERS_ROOM).emit(SERVER_EVENTS.STATE, stateOf(game, tick++));
+      // Après l'envoi : les joueurs voient la mort et l'explosion avant server:over.
+      endGameIfOver();
     }, TICK_DURATION);
   }
 
+  /** Termine la partie s'il reste au plus un joueur vivant. */
   function endGameIfOver() {
     const { over, winnerId } = winnerOf(game);
     if (!over) return;
@@ -133,6 +140,9 @@ export function startServer(port, { random } = {}) {
       if (!isInGame(socket)) return sendError(socket, ERROR_CODES.NOT_IN_GAME);
       if (!DIRECTIONS.includes(payload.direction)) return sendError(socket, ERROR_CODES.INVALID_PAYLOAD);
 
+      // Partie déjà jouée : plus aucune action ne doit changer le résultat avant le tick qui la termine.
+      if (winnerOf(game).over) return;
+
       // Un seul déplacement par tick, pour qu'un client ne traverse pas la carte en rafale.
       if (movedThisTick.has(socket.id)) return;
       if (movePlayer(game, socket.id, payload.direction)) movedThisTick.add(socket.id);
@@ -141,6 +151,8 @@ export function startServer(port, { random } = {}) {
     socket.on(CLIENT_EVENTS.BOMB, (payload) => {
       if (!isObject(payload)) return sendError(socket, ERROR_CODES.INVALID_PAYLOAD);
       if (!isInGame(socket)) return sendError(socket, ERROR_CODES.NOT_IN_GAME);
+
+      if (winnerOf(game).over) return;
 
       placeBomb(game, socket.id);
     });
@@ -151,9 +163,9 @@ export function startServer(port, { random } = {}) {
       if (!leaveLobby(lobby, socket.id)) return;
 
       if (game) {
-        const player = game.players.find((p) => p.id === socket.id);
-        if (player) player.alive = false;
-        endGameIfOver();
+        eliminatePlayer(game, socket.id);
+        // Partie finie : le prochain tick la termine et diffuse le lobby.
+        if (!winnerOf(game).over) broadcastLobby();
         return;
       }
 

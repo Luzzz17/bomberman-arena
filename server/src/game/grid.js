@@ -11,6 +11,14 @@ export const SPAWN_POINTS = Object.freeze([
   { x: MAP_WIDTH - 2, y: MAP_HEIGHT - 2 },
 ]);
 
+/** Décalage appliqué par chaque direction. */
+export const STEPS = Object.freeze({
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+});
+
 /** Vrai si la case est sur le bord du plateau ou sur un pilier. */
 function isWall(x, y) {
   const onBorder = x === 0 || y === 0 || x === MAP_WIDTH - 1 || y === MAP_HEIGHT - 1;
@@ -61,4 +69,19 @@ export function createGrid(random = Math.random) {
 export function isWalkable(grid, x, y) {
   const inside = x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT;
   return inside && grid[y][x] === CELL.EMPTY;
+}
+
+/**
+ * Détruit la brique de la case, s'il y en a une.
+ *
+ * @param {import('../../../shared/index.js').Grid} grid
+ * @param {number} x
+ * @param {number} y
+ * @returns {boolean} Vrai si une brique a été détruite.
+ */
+export function destroyBrick(grid, x, y) {
+  if (grid[y]?.[x] !== CELL.BRICK) return false;
+
+  grid[y][x] = CELL.EMPTY;
+  return true;
 }
