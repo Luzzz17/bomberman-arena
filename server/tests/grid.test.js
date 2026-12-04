@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createGrid, isWalkable, SPAWN_POINTS } from '../src/game/grid.js';
+import { createGrid, destroyBrick, isWalkable, SPAWN_POINTS } from '../src/game/grid.js';
 import { CELL, MAP_HEIGHT, MAP_WIDTH } from '../../shared/index.js';
 
 /**
@@ -114,5 +114,44 @@ describe('isWalkable', () => {
     expect(isWalkable(grid, 1, -1)).toBe(false);
     expect(isWalkable(grid, MAP_WIDTH, 1)).toBe(false);
     expect(isWalkable(grid, 1, MAP_HEIGHT)).toBe(false);
+  });
+});
+
+describe('destroyBrick', () => {
+  it('transforme une brique en case vide', () => {
+    const grid = createGrid(() => 0);
+
+    expect(destroyBrick(grid, 3, 1)).toBe(true);
+    expect(grid[1][3]).toBe(CELL.EMPTY);
+    expect(isWalkable(grid, 3, 1)).toBe(true);
+  });
+
+  it('ne détruit une brique qu’une fois', () => {
+    const grid = createGrid(() => 0);
+    destroyBrick(grid, 3, 1);
+
+    expect(destroyBrick(grid, 3, 1)).toBe(false);
+    expect(grid[1][3]).toBe(CELL.EMPTY);
+  });
+
+  it('refuse une case vide ou un mur sans rien changer', () => {
+    const grid = createGrid(() => 0);
+    const before = structuredClone(grid);
+
+    expect(destroyBrick(grid, 1, 1)).toBe(false);
+    expect(destroyBrick(grid, 0, 0)).toBe(false);
+    expect(destroyBrick(grid, 2, 2)).toBe(false);
+    expect(grid).toEqual(before);
+  });
+
+  it('refuse une case hors du plateau sans rien changer', () => {
+    const grid = createGrid(() => 0);
+    const before = structuredClone(grid);
+
+    expect(destroyBrick(grid, -1, 1)).toBe(false);
+    expect(destroyBrick(grid, 1, -1)).toBe(false);
+    expect(destroyBrick(grid, MAP_WIDTH, 1)).toBe(false);
+    expect(destroyBrick(grid, 1, MAP_HEIGHT)).toBe(false);
+    expect(grid).toEqual(before);
   });
 });
