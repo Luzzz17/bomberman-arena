@@ -84,9 +84,18 @@ La grille est un tableau de 11 lignes de 13 cases, lue avec `grid[y][x]` : `0` v
 - Un seul lobby, de 2 à 4 joueurs, avec des pseudos uniques.
 - Un joueur déconnecté pendant la partie est considéré comme mort.
 - Pendant une partie, un `server:lobby` (envoyé quand un joueur s'en va) ne signifie pas un retour au lobby : les joueurs restants y gardent `ready` à `true`. Le retour au lobby se fait après `server:over`.
-- La mèche d'une bombe dure 3 secondes (`explodesIn`, en millisecondes). Pour l'instant, la bombe disparaît à la fin de la mèche, l'explosion viendra ensuite.
+- La mèche d'une bombe dure 3 secondes (`explodesIn`, en millisecondes). À son terme, la bombe explose.
 - Une seule bombe par case, et au plus `maxBombs` bombes posées par joueur. Un `client:bomb` refusé est ignoré sans erreur.
 - Une bombe bloque le passage ; un joueur déjà sur la case peut seulement en sortir.
+- Un joueur commence avec `maxBombs` à 1 et `range` à 1.
+- Une explosion forme une croix : la case de la bombe, puis `range` cases dans chacune des 4 directions.
+- Un mur ou le bord arrête le bras, et la case du mur n'est pas touchée. Une brique touchée arrête le bras et devient une case vide.
+- Une bombe touchée arrête le bras et explose dans le même tick (réaction en chaîne), quel que soit le temps restant sur sa mèche. Les bombes qui expirent au même tick arrêtent aussi les bras les unes des autres.
+- Les souffles d'un même tick sont calculés avant la destruction : une brique touchée par deux bombes arrête les deux bras.
+- Une explosion est mortelle pendant 500 ms, y compris pour un joueur qui y entre. Elle quitte `server:state` au tick qui suit.
+- Dès qu'il reste au plus un joueur vivant, les déplacements et les bombes sont ignorés.
+- Un joueur mort ne bouge plus et ne pose plus de bombe. Ses bombes restent posées et explosent, même s'il s'est déconnecté.
+- La partie se termine quand il reste au plus un joueur vivant : dernier `server:state`, puis un seul `server:over`, puis `server:lobby`. Les morts simultanées comptent toutes : `winnerId` vaut `null` si personne ne survit.
 - Une connexion pendant une partie est acceptée, mais `client:join` est refusé jusqu'au retour au lobby.
 
 ## Codes d'erreur

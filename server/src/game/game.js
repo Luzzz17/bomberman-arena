@@ -1,24 +1,17 @@
 import { DIRECTIONS } from '../../../shared/index.js';
-import { hasBomb } from './bombs.js';
-import { createGrid, isWalkable, SPAWN_POINTS } from './grid.js';
-
-/** Décalage appliqué par chaque direction. */
-const STEPS = Object.freeze({
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-});
+import { hasBomb, updateBombs } from './bombs.js';
+import { detonate, isOnFire, updateExplosions } from './explosions.js';
+import { createGrid, isWalkable, SPAWN_POINTS, STEPS } from './grid.js';
 
 /** Valeurs de départ d'un joueur, que les bonus augmenteront. */
 const STARTING_STATS = Object.freeze({ maxBombs: 1, range: 1, speed: 1 });
 
 /**
- * Crée une partie : grille neuve, joueurs placés sur le départ de leur slot, aucune bombe.
+ * Crée une partie : grille neuve, joueurs placés sur le départ de leur slot, aucune bombe ni explosion.
  *
  * @param {{ id: string, pseudo: string, slot: number }[]} players
  * @param {() => number} [random] - Transmis à createGrid.
- * @returns {{ grid: import('../../../shared/index.js').Grid, players: import('../../../shared/index.js').GamePlayer[], bombs: import('../../../shared/index.js').Bomb[], nextBombId: number }}
+ * @returns {{ grid: import('../../../shared/index.js').Grid, players: import('../../../shared/index.js').GamePlayer[], bombs: import('../../../shared/index.js').Bomb[], explosions: (import('../../../shared/index.js').Explosion & { remaining: number })[], nextBombId: number }}
  */
 export function createGame(players, random) {
   return {
@@ -32,12 +25,14 @@ export function createGame(players, random) {
       ...STARTING_STATS,
     })),
     bombs: [],
+    explosions: [],
     nextBombId: 1,
   };
 }
 
 /**
  * Avance le joueur d'une case si la direction est valide et la case libre de mur, de brique et de bombe.
+ * Entrer dans une explosion l'élimine.
  *
  * @param {ReturnType<typeof createGame>} game
  * @param {string} playerId
@@ -55,6 +50,7 @@ export function movePlayer(game, playerId, direction) {
 
   player.x = x;
   player.y = y;
+  if (isOnFire(game, x, y)) eliminatePlayer(game, playerId);
   return true;
 }
 
@@ -74,6 +70,21 @@ export function eliminatePlayer(game, playerId) {
 }
 
 /**
+ * Fait avancer la partie : explosions, mèches, puis élimination des joueurs pris dans le feu.
+ *
+ * @param {ReturnType<typeof createGame>} game
+ * @param {number} elapsed - Temps écoulé, en millisecondes.
+ * @returns {void}
+ */
+export function tickGame(game, elapsed) {
+  updateExplosions(game, elapsed);
+  detonate(game, updateBombs(game, elapsed));
+  game.players
+    .filter((player) => isOnFire(game, player.x, player.y))
+    .forEach((player) => eliminatePlayer(game, player.id));
+}
+
+/**
  * Contenu du message server:state.
  *
  * @param {ReturnType<typeof createGame>} game
@@ -88,7 +99,8 @@ export function stateOf(game, tick) {
     // Copies : updateBombs modifie explodesIn en place après l'envoi.
     // Arrondi au supérieur : une bombe encore posée n'affiche jamais 0.
     bombs: game.bombs.map((bomb) => ({ ...bomb, explodesIn: Math.ceil(bomb.explodesIn) })),
-    explosions: [],
+    // remaining reste interne au serveur, hors protocole.
+    explosions: game.explosions.map(({ bombId, cells }) => ({ bombId, cells })),
     bonuses: [],
   };
 }
