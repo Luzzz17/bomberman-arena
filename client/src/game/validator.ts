@@ -1,99 +1,124 @@
-import { CELL, MAP_HEIGHT, MAP_WIDTH } from '../../../shared/index.js';
-import type { GamePlayer, StartPayload, StatePayload } from '../../../shared/index.js';
+import { BONUS_TYPES, CELL, GAME_SETTINGS, MAP_HEIGHT, MAP_WIDTH } from '../../../shared/index.js';
+import type {
+  ErrorPayload,
+  GamePlayer,
+  LobbyPayload,
+  OverPayload,
+  StartPayload,
+  StatePayload,
+} from '../../../shared/index.js';
 
+type Rec = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Rec {
+  return typeof value === 'object' && value !== null;
+}
 function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value);
+}
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+function isCoordinate(x: unknown, y: unknown): boolean {
+  return isInteger(x) && x >= 0 && x < MAP_WIDTH && isInteger(y) && y >= 0 && y < MAP_HEIGHT;
+}
+function isSlot(value: unknown): value is number {
+  return isInteger(value) && value >= 1 && value <= GAME_SETTINGS.MAX_PLAYERS;
+}
+/** Vrai si la valeur est absente de `seen`, puis la mémorise ; sert à détecter les doublons. */
+function isNew<T>(seen: Set<T>, value: T): boolean {
+  if (seen.has(value)) return false;
+  seen.add(value);
+  return true;
 }
 
 function isValidGrid(grid: unknown): boolean {
   if (!Array.isArray(grid) || grid.length !== MAP_HEIGHT) return false;
   const validCells = new Set<number>([CELL.EMPTY, CELL.WALL, CELL.BRICK]);
-  for (const row of grid) {
-    if (!Array.isArray(row) || row.length !== MAP_WIDTH) return false;
-    for (const cell of row) {
-      if (!isInteger(cell) || !validCells.has(cell)) return false;
-    }
-  }
-  return true;
+  return grid.every((row) =>
+    Array.isArray(row) && row.length === MAP_WIDTH && row.every((cell) => isInteger(cell) && validCells.has(cell)));
 }
 
 function isValidPlayer(p: unknown): p is GamePlayer {
-  if (typeof p !== 'object' || p === null) return false;
-  const player = p as Record<string, unknown>;
-  return (
-    typeof player.id === 'string' &&
-    player.id.trim().length > 0 &&
-    typeof player.pseudo === 'string' &&
-    isInteger(player.slot) &&
-    player.slot >= 1 &&
-    player.slot <= 4 &&
-    isInteger(player.x) &&
-    player.x >= 0 &&
-    player.x < MAP_WIDTH &&
-    isInteger(player.y) &&
-    player.y >= 0 &&
-    player.y < MAP_HEIGHT &&
-    typeof player.alive === 'boolean'
-  );
+  return isRecord(p) &&
+    isNonEmptyString(p.id) &&
+    typeof p.pseudo === 'string' &&
+    isSlot(p.slot) &&
+    isCoordinate(p.x, p.y) &&
+    typeof p.alive === 'boolean' &&
+    // Les statistiques sont des entiers positifs ; leurs bornes de gameplay appartiennent au serveur.
+    [p.maxBombs, p.range, p.speed].every((stat) => isInteger(stat) && stat >= 0);
 }
 
-function hasUniquePlayerIds(players: GamePlayer[]): boolean {
+function validPlayers(players: unknown): players is GamePlayer[] {
+  if (!Array.isArray(players) || !players.every(isValidPlayer)) return false;
   const ids = new Set<string>();
-  for (const p of players) {
-    if (ids.has(p.id)) return false;
-    ids.add(p.id);
-  }
-  return true;
+  const slots = new Set<number>();
+  return players.every((p) => isNew(ids, p.id) && isNew(slots, p.slot));
+}
+
+function validBombs(bombs: unknown): boolean {
+  if (!Array.isArray(bombs)) return false;
+  const ids = new Set<string>();
+  return bombs.every((b) =>
+    isRecord(b) &&
+    isNonEmptyString(b.id) && isNew(ids, b.id) &&
+    isNonEmptyString(b.ownerId) &&
+    isCoordinate(b.x, b.y) &&
+    isInteger(b.range) && b.range >= 1 &&
+    // Durée restante en ms : le serveur l'envoie décrémentée à chaque tick, donc décimale (ex. 2948.2).
+    typeof b.explodesIn === 'number' && Number.isFinite(b.explodesIn) && b.explodesIn >= 0);
+}
+
+function validExplosions(explosions: unknown): boolean {
+  return Array.isArray(explosions) && explosions.every((e) =>
+    isRecord(e) &&
+    isNonEmptyString(e.bombId) &&
+    Array.isArray(e.cells) &&
+    e.cells.every((c) => isRecord(c) && isCoordinate(c.x, c.y)));
+}
+
+function validBonuses(bonuses: unknown): boolean {
+  return Array.isArray(bonuses) && bonuses.every((b) =>
+    isRecord(b) && isCoordinate(b.x, b.y) && (BONUS_TYPES as readonly unknown[]).includes(b.type));
 }
 
 export function validateStartPayload(payload: unknown): StartPayload | null {
-  if (typeof payload !== 'object' || payload === null) return null;
-  const obj = payload as Record<string, unknown>;
-  if (!isValidGrid(obj.grid)) return null;
-  if (!Array.isArray(obj.players)) return null;
-  for (const p of obj.players) {
-    if (!isValidPlayer(p)) return null;
-  }
-  const players = obj.players as GamePlayer[];
-  if (!hasUniquePlayerIds(players)) return null;
-  return payload as StartPayload;
+  if (!isRecord(payload) || !isValidGrid(payload.grid) || !validPlayers(payload.players)) return null;
+  return payload as unknown as StartPayload;
 }
 
 export function validateStatePayload(payload: unknown): StatePayload | null {
-  if (typeof payload !== 'object' || payload === null) return null;
-  const obj = payload as Record<string, unknown>;
-  if (!isInteger(obj.tick) || obj.tick < 0) return null;
-  if (!isValidGrid(obj.grid)) return null;
-  if (!Array.isArray(obj.players) || !Array.isArray(obj.bombs)) return null;
+  if (!isRecord(payload)) return null;
+  if (!isInteger(payload.tick) || payload.tick < 0) return null;
+  if (!isValidGrid(payload.grid) || !validPlayers(payload.players)) return null;
+  // Les listes d'effets sont requises par le protocole, même vides.
+  if (!validBombs(payload.bombs) || !validExplosions(payload.explosions) || !validBonuses(payload.bonuses)) return null;
+  return payload as unknown as StatePayload;
+}
 
-  for (const p of obj.players) {
-    if (!isValidPlayer(p)) return null;
-  }
-  const players = obj.players as GamePlayer[];
-  if (!hasUniquePlayerIds(players)) return null;
+/** Un `winnerId` absent ou invalide ne doit jamais devenir une fausse égalité. */
+export function validateOverPayload(payload: unknown): OverPayload | null {
+  if (!isRecord(payload) || !('winnerId' in payload)) return null;
+  if (payload.winnerId !== null && !isNonEmptyString(payload.winnerId)) return null;
+  return { winnerId: payload.winnerId };
+}
 
-  const bombIds = new Set<string>();
-  for (const b of obj.bombs) {
-    if (typeof b !== 'object' || b === null) return null;
-    const bomb = b as Record<string, unknown>;
-    if (
-      typeof bomb.id !== 'string' ||
-      !bomb.id.trim() ||
-      !isInteger(bomb.x) ||
-      bomb.x < 0 ||
-      bomb.x >= MAP_WIDTH ||
-      !isInteger(bomb.y) ||
-      bomb.y < 0 ||
-      bomb.y >= MAP_HEIGHT
-    ) {
-      return null;
-    }
-    if (bombIds.has(bomb.id)) return null;
-    bombIds.add(bomb.id);
-  }
+export function validateLobbyPayload(payload: unknown): LobbyPayload | null {
+  if (!isRecord(payload) || !Array.isArray(payload.players)) return null;
+  const ids = new Set<string>();
+  const slots = new Set<number>();
+  const playersOk = payload.players.every((p) =>
+    isRecord(p) && isNonEmptyString(p.id) && isNew(ids, p.id) &&
+    typeof p.pseudo === 'string' &&
+    isSlot(p.slot) && isNew(slots, p.slot) &&
+    typeof p.ready === 'boolean');
+  if (!playersOk) return null;
+  if (!isInteger(payload.minPlayers) || !isInteger(payload.maxPlayers) || typeof payload.canStart !== 'boolean') return null;
+  return payload as unknown as LobbyPayload;
+}
 
-  if (obj.explosions !== undefined && !Array.isArray(obj.explosions)) return null;
-  if (obj.bonuses !== undefined && !Array.isArray(obj.bonuses)) return null;
-
-  return payload as StatePayload;
+export function validateErrorPayload(payload: unknown): ErrorPayload | null {
+  if (!isRecord(payload) || !isNonEmptyString(payload.code) || !isNonEmptyString(payload.message)) return null;
+  return { code: payload.code, message: payload.message };
 }

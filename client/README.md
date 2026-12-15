@@ -1,6 +1,6 @@
 # Client Bomberman Arena
 
-Client de bureau Electron en TypeScript. L'accueil cartoon permet de se connecter au serveur Socket.IO, de vérifier la version du protocole et de se déconnecter. Le lobby et le jeu ne sont pas encore branchés.
+Client de bureau Electron en TypeScript. Le parcours complet accueil, lobby, partie, résultat et retour est disponible avec un serveur Socket.IO réel ou en mode hors ligne (scénarios préparés, sans serveur).
 
 ## Lancer le client
 
@@ -44,6 +44,29 @@ Vue HTML ← état de session ← coordinateur ← observations de l'adaptateur
 
 Le contrat de transport pourra accueillir un adaptateur mock ; aucun mock de jeu ni gestionnaire de lobby n'est livré ici.
 
+## Jalon 3 : parcours complet et mode hors ligne
+
+```text
+accueil → lobby (liste des joueurs, prêt) → partie (arène PixiJS) → résultat → retour au lobby ou à l'accueil
+```
+
+- **Résultat** (`src/ui/result-view.ts`) : victoire, défaite ou égalité d'après `server:over`. Le serveur envoie `OVER` puis `LOBBY` immédiatement : le résultat reste affiché jusqu'à un clic sur « Retour au lobby » (la session est conservée, aucun nouveau `JOIN`) ou « Retour à l'accueil » (la session est fermée). Un nouveau `START` valide masque un résultat resté affiché. Un gagnant introuvable dans la partie affiche « Un joueur inconnu », jamais un pseudo inventé.
+- **Lobby** (`src/ui/lobby-view.ts`) : liste des joueurs avec leur slot (J1 à J4, une couleur par slot), leur état prêt, la capacité et le nombre de joueurs manquants. Il n'y a pas de bouton démarrer : le serveur démarre quand tous sont prêts. Le correctif des pseudos refusés est conservé.
+- **Coordinateur** (`src/game/coordinator.ts`) :
+  - un ancien montage rejeté ou résolu tardivement ne détruit plus le nouveau (chaque montage est invalidé par son `AbortSignal`) ;
+  - `OVER` pendant le montage n'active ni les commandes ni la partie, et les états arrivés après la fin sont ignorés ;
+  - l'élimination du joueur local arrête les commandes mais l'affichage continue jusqu'à `OVER` ;
+  - une erreur de montage (GPU, image) est affichée au lieu d'être absorbée, avec « Quitter la partie » pour revenir ;
+  - `endGame()` quitte la partie en gardant l'observateur ; `dispose()` retire tout.
+- **Validations** (`src/game/validator.ts`) : `START`, `STATE` (joueurs, statistiques, bombes, explosions, bonus de type connu, listes requises même vides), `OVER` (un message malformé n'est jamais une égalité), `LOBBY` et `ERROR`. Les messages invalides sont ignorés sans effacer le dernier état valide. Aucune borne de gameplay n'est inventée : portée, durée et vitesse restent décidées par le serveur.
+
+### Mode hors ligne
+
+Sur l'accueil, « Mode hors ligne » propose les scénarios de `src/scenarios/` (attente, explosion, bonus, éliminations, victoire, défaite, égalité, interruption). Le choix demande la connexion `offline:<scénario>` : `createTransportSelector` (`src/network/transport-selector.ts`) envoie alors l'adresse au mock (`src/network/mock-transport.ts`) au lieu de Socket.IO. Aucune socket n'est ouverte. Session, coordinateur, vues et arène sont ceux du parcours réel.
+
+- Le mock rejoue les étapes du scénario toutes les 1,5 s (`autoPlayMs`). Dans les tests, `autoPlayMs: 0` et `step()` donnent un déroulé pas à pas.
+- Limite connue : les touches et `JOIN`/`READY` ne font pas avancer le scénario, et le mock ne calcule ni collision ni minuterie de bombe. Il prouve l'interface, pas les règles du backend.
+
 ## Vérifications
 
 ```bash
@@ -57,7 +80,9 @@ Les tests couvrent le bus, les états du formulaire et la connexion à des serve
 
 `socket.io` et `happy-dom` sont des dépendances de test uniquement ; le renderer embarque `socket.io-client`.
 
-## Jalon 2 : deux lots frontend
+## Jalon 2 : deux lots frontend (historique)
+
+Section conservée pour mémoire : le raccordement décrit ci-dessous est livré depuis (voir « Jalon 3 »).
 
 Le jalon 1 (Electron, accueil, bus, connexion et tests associés) est conservé. Le lot livré ici couvre uniquement le rendu ; le jalon 2 complet exige encore le raccordement et le moteur backend.
 

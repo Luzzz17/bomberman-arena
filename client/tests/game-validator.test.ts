@@ -6,15 +6,15 @@ function makeValidGrid(): number[][] {
   return Array.from({ length: MAP_HEIGHT }, () => Array(MAP_WIDTH).fill(CELL.EMPTY));
 }
 
-function makeValidPlayer(id = 'p1', x = 0, y = 0) {
-  return { id, pseudo: 'Joueur', slot: 1, x, y, alive: true, maxBombs: 1, range: 2, speed: 1 };
+function makeValidPlayer(id = 'p1', x = 0, y = 0, slot = 1) {
+  return { id, pseudo: 'Joueur', slot, x, y, alive: true, maxBombs: 1, range: 2, speed: 1 };
 }
 
 describe('Validateur StartPayload et StatePayload', () => {
   it('valide un StartPayload correct', () => {
     const valid = {
       grid: makeValidGrid(),
-      players: [makeValidPlayer('p1', 0, 0), makeValidPlayer('p2', 12, 10)],
+      players: [makeValidPlayer('p1', 0, 0), makeValidPlayer('p2', 12, 10, 2)],
     };
     expect(validateStartPayload(valid)).toEqual(valid);
   });
