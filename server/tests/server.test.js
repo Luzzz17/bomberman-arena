@@ -31,6 +31,26 @@ function waitFor(socket, event, condition = () => true, timeout = 2000) {
   });
 }
 
+/** Messages de fin de partie et de lobby reçus par le client, dans leur ordre d'arrivée. */
+function recordEndEvents(socket) {
+  const events = [];
+  for (const event of [SERVER_EVENTS.OVER, SERVER_EVENTS.LOBBY]) {
+    socket.on(event, (payload) => events.push({ event, payload }));
+  }
+  return events;
+}
+
+/** Messages attendus quand la partie se termine et qu'il ne reste que ce joueur. */
+function expectedEndEvents({ id, pseudo, slot }) {
+  return [
+    { event: SERVER_EVENTS.OVER, payload: { winnerId: id } },
+    {
+      event: SERVER_EVENTS.LOBBY,
+      payload: expect.objectContaining({ players: [{ id, pseudo, slot, ready: false }] }),
+    },
+  ];
+}
+
 /** Joueur de l'état correspondant au client. */
 function playerOf(state, client) {
   return state.players.find((player) => player.id === client.id);
@@ -287,34 +307,43 @@ describe('Serveur WebSocket', () => {
 
     it('montre à B le déplacement de A', async () => {
       const { players: [a, b] } = await startGame(['Alice', 'Bob']);
+      const target = { x: SPAWN_POINTS[0].x + 1, y: SPAWN_POINTS[0].y };
 
       a.emit(CLIENT_EVENTS.MOVE, { direction: 'right' });
-      await waitFor(a, SERVER_EVENTS.STATE);
-      const state = await waitFor(b, SERVER_EVENTS.STATE);
+      const state = await waitFor(b, SERVER_EVENTS.STATE, (payload) => playerOf(payload, a).x === target.x);
 
-      expect(playerOf(state, a)).toMatchObject({ x: 2, y: 1 });
+      expect(playerOf(state, a)).toMatchObject(target);
     });
 
     it('laisse le joueur sur place contre un mur', async () => {
       const { players: [a] } = await startGame(['Alice', 'Bob']);
 
+      // Le déplacement vers la droite prouve que le serveur a aussi traité celui vers le mur.
       a.emit(CLIENT_EVENTS.MOVE, { direction: 'up' });
-      await waitFor(a, SERVER_EVENTS.STATE);
-      const state = await waitFor(a, SERVER_EVENTS.STATE);
+      a.emit(CLIENT_EVENTS.MOVE, { direction: 'right' });
+      const state = await waitFor(a, SERVER_EVENTS.STATE, (payload) => playerOf(payload, a).x === SPAWN_POINTS[0].x + 1);
 
-      expect(playerOf(state, a)).toMatchObject(SPAWN_POINTS[0]);
+      expect(playerOf(state, a).y).toBe(SPAWN_POINTS[0].y);
     });
 
     it('n’applique qu’un déplacement par tick', async () => {
       const { players: [a] } = await startGame(['Alice', 'Bob']);
+      const states = [];
+      a.on(SERVER_EVENTS.STATE, (state) => states.push(state));
       await waitFor(a, SERVER_EVENTS.STATE);
 
       for (let i = 0; i < 10; i++) a.emit(CLIENT_EVENTS.MOVE, { direction: 'right' });
-      await waitFor(a, SERVER_EVENTS.STATE);
-      const state = await waitFor(a, SERVER_EVENTS.STATE);
+      // L'erreur arrive une fois que le serveur a traité toute la rafale.
+      await errorAfter(a, CLIENT_EVENTS.MOVE, { direction: 'diagonal' });
+      const lastTick = states.at(-1).tick;
+      await waitFor(a, SERVER_EVENTS.STATE, (state) => state.tick >= lastTick + 3);
 
-      // Une case par tick ; deux si un tick tombe au milieu de la rafale.
-      expect(playerOf(state, a).x).toBeLessThanOrEqual(SPAWN_POINTS[0].x + 2);
+      const positions = states.map((state) => playerOf(state, a).x);
+      for (let i = 1; i < states.length; i++) {
+        expect(states[i].tick).toBe(states[i - 1].tick + 1);
+        expect(positions[i] - positions[i - 1]).toBeLessThanOrEqual(1);
+      }
+      expect(positions.at(-1)).toBeGreaterThan(SPAWN_POINTS[0].x);
     });
 
     it('continue la partie tant que deux joueurs sont vivants', async () => {
@@ -327,6 +356,54 @@ describe('Serveur WebSocket', () => {
       const state = await waitFor(b, SERVER_EVENTS.STATE);
 
       expect(state.players.filter((player) => player.alive)).toHaveLength(2);
+    });
+
+    it('rediffuse le lobby sans le joueur parti quand la partie continue', async () => {
+      const { players: [a, b, c] } = await startGame(['Alice', 'Bob', 'Carl']);
+      // Les lobbys d'avant la partie sont tous arrivés une fois un état reçu.
+      await Promise.all([waitFor(a, SERVER_EVENTS.STATE), waitFor(b, SERVER_EVENTS.STATE)]);
+      const isTwoPlayers = (lobby) => lobby.players.length === 2;
+      const lobbies = Promise.all([
+        waitFor(a, SERVER_EVENTS.LOBBY, isTwoPlayers),
+        waitFor(b, SERVER_EVENTS.LOBBY, isTwoPlayers),
+      ]);
+
+      c.close();
+
+      for (const lobby of await lobbies) {
+        expect(lobby.players.map((player) => player.id)).toEqual([a.id, b.id]);
+      }
+    });
+
+    it('envoie server:over avant server:lobby quand le départ termine la partie', async () => {
+      const { players: [a, b] } = await startGame(['Alice', 'Bob']);
+      await waitFor(b, SERVER_EVENTS.STATE);
+      const events = recordEndEvents(b);
+      const lobby = waitFor(b, SERVER_EVENTS.LOBBY);
+
+      a.close();
+      await lobby;
+      // Barrière : un second server:lobby arriverait avant cette erreur.
+      await errorAfter(b, CLIENT_EVENTS.MOVE, { direction: 'right' });
+
+      expect(events).toEqual(expectedEndEvents({ id: b.id, pseudo: 'Bob', slot: 2 }));
+    });
+
+    it('envoie server:over avant server:lobby quand le deuxième départ sur trois termine la partie', async () => {
+      const { players: [a, b, c] } = await startGame(['Alice', 'Bob', 'Carl']);
+      await waitFor(a, SERVER_EVENTS.STATE);
+      const remaining = waitFor(a, SERVER_EVENTS.LOBBY, (payload) => payload.players.length === 2);
+      c.close();
+      await remaining;
+      const events = recordEndEvents(a);
+      const lobby = waitFor(a, SERVER_EVENTS.LOBBY);
+
+      b.close();
+      await lobby;
+      // Barrière : un second server:lobby arriverait avant cette erreur.
+      await errorAfter(a, CLIENT_EVENTS.MOVE, { direction: 'right' });
+
+      expect(events).toEqual(expectedEndEvents({ id: a.id, pseudo: 'Alice', slot: 1 }));
     });
 
     it('termine la partie quand A se déconnecte et revient au lobby', async () => {

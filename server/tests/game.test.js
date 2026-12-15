@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { movePlayer, stateOf, winnerOf } from '../src/game/game.js';
+import { eliminatePlayer, movePlayer, stateOf, winnerOf } from '../src/game/game.js';
 import { BOMB_TIMER, placeBomb } from '../src/game/bombs.js';
 import { MAP_HEIGHT, MAP_WIDTH } from '../../shared/index.js';
 import { fullGame } from './helpers.js';
@@ -92,6 +92,32 @@ describe('movePlayer', () => {
   });
 });
 
+describe('eliminatePlayer', () => {
+  it('élimine un joueur vivant sans toucher aux autres', () => {
+    const game = fullGame();
+
+    expect(eliminatePlayer(game, 'a')).toBe(true);
+    expect(game.players[0].alive).toBe(false);
+    expect(game.players[1].alive).toBe(true);
+  });
+
+  it('refuse un joueur déjà mort', () => {
+    const game = fullGame();
+    eliminatePlayer(game, 'a');
+
+    expect(eliminatePlayer(game, 'a')).toBe(false);
+    expect(game.players[0].alive).toBe(false);
+  });
+
+  it('refuse un joueur inconnu sans modifier la partie', () => {
+    const game = fullGame();
+
+    expect(eliminatePlayer(game, 'inconnu')).toBe(false);
+    expect(game.players).toHaveLength(2);
+    expect(game.players.every((player) => player.alive)).toBe(true);
+  });
+});
+
 describe('stateOf', () => {
   it('contient les bombes posées', () => {
     const game = fullGame();
@@ -112,6 +138,19 @@ describe('stateOf', () => {
 
     expect(game.bombs).toHaveLength(1);
     expect(game.bombs[0].explodesIn).toBe(BOMB_TIMER);
+  });
+
+  it('arrondit explodesIn au supérieur sans modifier les bombes de la partie', () => {
+    const game = fullGame();
+    placeBomb(game, 'a');
+    placeBomb(game, 'b');
+    game.bombs[0].explodesIn = 1000.2;
+    game.bombs[1].explodesIn = 0.4;
+
+    const state = stateOf(game, 1);
+
+    expect(state.bombs.map((bomb) => bomb.explodesIn)).toEqual([1001, 1]);
+    expect(game.bombs.map((bomb) => bomb.explodesIn)).toEqual([1000.2, 0.4]);
   });
 
   it('produit le contenu de server:state d’une partie sans bombe', () => {

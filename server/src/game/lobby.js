@@ -68,14 +68,24 @@ export function leaveLobby(lobby, id) {
   return lobby.players.length < count;
 }
 
-/** Remet tous les joueurs à « pas prêt », pour le retour au lobby. */
+/**
+ * Remet tous les joueurs à « pas prêt », pour le retour au lobby.
+ *
+ * @param {ReturnType<typeof createLobby>} lobby
+ * @returns {void}
+ */
 export function resetReady(lobby) {
   lobby.players.forEach((player) => {
     player.ready = false;
   });
 }
 
-/** Vrai si le lobby compte assez de joueurs et qu'ils sont tous prêts. */
+/**
+ * Indique si la partie peut démarrer.
+ *
+ * @param {ReturnType<typeof createLobby>} lobby
+ * @returns {boolean} Vrai si le lobby compte assez de joueurs et qu'ils sont tous prêts.
+ */
 export function canStart(lobby) {
   const count = lobby.players.length;
   return count >= GAME_SETTINGS.MIN_PLAYERS

@@ -10,6 +10,9 @@ const STEPS = Object.freeze({
   right: { x: 1, y: 0 },
 });
 
+/** Valeurs de départ d'un joueur, que les bonus augmenteront. */
+const STARTING_STATS = Object.freeze({ maxBombs: 1, range: 1, speed: 1 });
+
 /**
  * Crée une partie : grille neuve, joueurs placés sur le départ de leur slot, aucune bombe.
  *
@@ -26,9 +29,7 @@ export function createGame(players, random) {
       slot,
       ...SPAWN_POINTS[slot - 1],
       alive: true,
-      maxBombs: 1,
-      range: 1,
-      speed: 1,
+      ...STARTING_STATS,
     })),
     bombs: [],
     nextBombId: 1,
@@ -58,6 +59,21 @@ export function movePlayer(game, playerId, direction) {
 }
 
 /**
+ * Élimine le joueur.
+ *
+ * @param {ReturnType<typeof createGame>} game
+ * @param {string} playerId
+ * @returns {boolean} Vrai seulement si le joueur existait et était vivant.
+ */
+export function eliminatePlayer(game, playerId) {
+  const player = game.players.find((p) => p.id === playerId);
+  if (!player?.alive) return false;
+
+  player.alive = false;
+  return true;
+}
+
+/**
  * Contenu du message server:state.
  *
  * @param {ReturnType<typeof createGame>} game
@@ -70,7 +86,8 @@ export function stateOf(game, tick) {
     grid: game.grid,
     players: game.players,
     // Copies : updateBombs modifie explodesIn en place après l'envoi.
-    bombs: game.bombs.map((bomb) => ({ ...bomb })),
+    // Arrondi au supérieur : une bombe encore posée n'affiche jamais 0.
+    bombs: game.bombs.map((bomb) => ({ ...bomb, explodesIn: Math.ceil(bomb.explodesIn) })),
     explosions: [],
     bonuses: [],
   };
