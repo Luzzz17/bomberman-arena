@@ -7,4 +7,5 @@ export const testTextures: ArenaTextures = {
   floor: texture(), player1: texture(), player2: texture(),
   player3: texture(), player4: texture(), wall: texture(),
   crate: texture(), bomb: texture(), marker: texture(),
+  explosion: texture(), bonusBomb: texture(), bonusFire: texture(), bonusSpeed: texture(),
 };

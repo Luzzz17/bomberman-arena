@@ -14,24 +14,18 @@
       <div class="title"><span class="logo" aria-hidden="true">✹</span><div><p>Bomberman Arena</p><h1>À toi de jouer !</h1></div></div>
       <span class="preview-badge">Atelier du rendu</span>
     </header>
-    <div class="players" aria-label="Joueurs de l’aperçu">
-      <span class="player coral"><i aria-hidden="true">1</i>Jay <small>toi</small></span>
-      <span class="player blue"><i aria-hidden="true">2</i>Milo</span>
-      <span class="player gold"><i aria-hidden="true">3</i>Luna</span>
-      <span class="player purple" id="player-4"><i aria-hidden="true">4</i>Nino</span>
-    </div>
+    <div class="players" aria-label="Joueurs de l’observation"></div>
     <div id="arena" aria-label="Zone de jeu"></div>
     <footer>
       <section class="workbench" aria-label="Scénarios de développement">
-        <div class="scenario-buttons">
-          <button data-frame="0" aria-pressed="true" disabled>Départ</button>
-          <button data-frame="1" aria-pressed="false" disabled>Déplacements</button>
-          <button data-frame="2" aria-pressed="false" disabled>Bombes</button>
-          <button data-frame="3" aria-pressed="false" disabled>Retrait</button>
-          <button id="stop" disabled>Vider</button>
+        <div class="scenario-picker">
+          <label for="scenario">Scénario</label>
+          <select id="scenario" name="scenario"></select>
+          <button id="stop" type="button" disabled>Vider</button>
         </div>
+        <div id="frames" class="scenario-buttons" aria-label="Observations de rendu"></div>
         <p id="status" role="status">Chargement de l’arène…</p>
-        <p class="note">Aperçu du rendu sans serveur. Les boutons chargent des états prédéfinis de grille, joueurs et bombes.</p>
+        <p class="note">Aperçu du rendu sans serveur. Les boutons affichent les observations graphiques des scénarios communs. Aucun clavier de jeu ni règle locale. Le parcours lobby/résultat appartient au mode mock du collègue.</p>
       </section>
     </footer>
   </main>

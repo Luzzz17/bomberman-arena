@@ -8,7 +8,7 @@ await mkdir(output, { recursive: true });
 
 await mkdir(join(output, 'assets'), { recursive: true });
 await Promise.all([
-  ...['arena-floor.png', 'arena-atlas.png'].map((name) => copyFile(join('src', 'assets', name), join(output, 'assets', name))),
+  ...['arena-floor.png', 'arena-atlas.png', 'arena-effects.png'].map((name) => copyFile(join('src', 'assets', name), join(output, 'assets', name))),
   build({
     entryPoints: ['src/main.ts'],
     outfile: join(output, 'main.cjs'),
